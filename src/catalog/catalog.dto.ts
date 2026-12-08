@@ -81,7 +81,7 @@ export class SpecificationDto {
   value: string;
 }
 
-/** Add Product and Edit Product (the same fields; images and the MSDS upload separately). */
+/** Add Product and Edit Product (the same fields; images upload separately). */
 export class ProductDto {
   @Transform(trim)
   @IsString()
@@ -168,6 +168,11 @@ export class ProductDto {
   @IsString()
   @MaxLength(100)
   registrationNumber?: string | null;
+
+  /** Chemicals only: its sheet in the MSDS Library, or null for none. */
+  @IsOptional()
+  @IsUUID()
+  msdsId?: string | null;
 
   /** Visible on the public shop; new products default to visible, updates keep it. */
   @IsOptional()

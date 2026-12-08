@@ -3,6 +3,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Booking } from '../bookings/booking.entity.js';
 import { QuoteRequest } from '../quote-requests/quote-request.entity.js';
+import { Role } from '../staff/role.entity.js';
 import { User } from '../users/user.entity.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
@@ -20,6 +21,7 @@ import { SuperAdminSeeder } from './super-admin.seeder.js';
   imports: [
     TypeOrmModule.forFeature([
       User,
+      Role,
       Session,
       PasswordResetToken,
       GuestLinkToken,

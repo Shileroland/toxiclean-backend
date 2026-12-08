@@ -246,31 +246,6 @@ export class AdminProductsController {
   ) {
     return this.catalog.setPrimaryImage(id, index, countryParam(country));
   }
-
-  @Post(':id/safety-data-sheet')
-  @HttpCode(200)
-  @UseInterceptors(oneFile('document'))
-  setSheet(
-    @Param('id', ParseUUIDPipe) id: string,
-    @UploadedFile() document: Express.Multer.File,
-    @Query('country') country?: string,
-  ) {
-    return this.catalog.setSafetyDataSheet(id, document, countryParam(country));
-  }
-
-  @Delete(':id/safety-data-sheet')
-  removeSheet(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Query('country') country?: string,
-  ) {
-    return this.catalog.removeSafetyDataSheet(id, countryParam(country));
-  }
-
-  @Get(':id/safety-data-sheet')
-  async sheet(@Param('id', ParseUUIDPipe) id: string) {
-    const { file, stream } = await this.catalog.openSafetyDataSheet(id);
-    return inline(file, stream);
-  }
 }
 
 @Controller('admin/inventory')

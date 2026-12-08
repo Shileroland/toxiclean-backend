@@ -10,7 +10,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { Booking } from '../bookings/booking.entity.js';
 import { QuoteRequest } from '../quote-requests/quote-request.entity.js';
-import { toPublicUser, User } from '../users/user.entity.js';
+import { isAdmin, toPublicUser, User } from '../users/user.entity.js';
+import { Role } from '../staff/role.entity.js';
 import {
   generateToken,
   hashPassword,
@@ -45,6 +46,7 @@ export class AuthService {
     private readonly resetTokens: Repository<PasswordResetToken>,
     @InjectRepository(GuestLinkToken)
     private readonly guestLinks: Repository<GuestLinkToken>,
+    @InjectRepository(Role) private readonly roles: Repository<Role>,
     private readonly mail: MailService,
     private readonly config: ConfigService,
   ) {}
@@ -82,6 +84,11 @@ export class AuthService {
     if (!user || !valid) {
       throw new UnauthorizedException('Incorrect email or password.');
     }
+    if (user.active === false) {
+      throw new UnauthorizedException(
+        'This account has been deactivated. Contact your administrator.',
+      );
+    }
     this.offerGuestLink(user);
     return this.startSession(user);
   }
@@ -91,7 +98,17 @@ export class AuthService {
     const session = await this.sessions.findOne({
       where: { tokenHash: hashToken(token), expiresAt: MoreThan(new Date()) },
     });
-    return session?.user ?? null;
+    const user = session?.user;
+    return user && user.active !== false ? user : null;
+  }
+
+  /** `'all'` for super admins and the System Administrator role. */
+  async staffPermissions(user: User): Promise<readonly string[] | 'all'> {
+    if (user.role === 'super_admin') return 'all';
+    if (!isAdmin(user.role) || !user.roleId) return [];
+    const role = await this.roles.findOne({ where: { id: user.roleId } });
+    if (!role) return [];
+    return role.system ? 'all' : role.permissions;
   }
 
   async logout(token: string) {
@@ -102,7 +119,7 @@ export class AuthService {
   /** `invite`: first-time setup for an account staff created; a longer-lived link. */
   async requestPasswordReset(email: string, invite = false) {
     const user = await this.users.findOne({ where: { email } });
-    if (!user) return;
+    if (!user || user.active === false) return;
 
     // Only the most recent link should work.
     await this.resetTokens.delete({ user: { id: user.id }, usedAt: IsNull() });

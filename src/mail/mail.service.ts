@@ -12,6 +12,7 @@ import {
   passwordResetEmail,
   quoteRequestEmails,
   type Email,
+  scheduledReportEmail,
 } from './templates.js';
 
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
@@ -147,11 +148,29 @@ export class MailService {
     });
   }
 
+  /** A scheduled finance report, one email per recipient, with the report attached. */
+  async scheduledReport(
+    recipients: Recipient[],
+    report: Parameters<typeof scheduledReportEmail>[0],
+    attachment: { name: string; content: Buffer },
+  ) {
+    const email = scheduledReportEmail(report, this.webappUrl);
+    for (const to of recipients) {
+      await this.send(to, email, ['scheduled-report'], undefined, [
+        {
+          name: attachment.name,
+          content: attachment.content.toString('base64'),
+        },
+      ]);
+    }
+  }
+
   private async send(
     to: Recipient,
     email: Email,
     tags: string[],
     replyTo?: Recipient,
+    attachment?: { name: string; content: string }[],
   ) {
     if (!this.apiKey || !this.sender) {
       this.logger.warn(
@@ -175,6 +194,7 @@ export class MailService {
           htmlContent: email.html,
           textContent: email.text,
           tags,
+          attachment,
         }),
         signal: AbortSignal.timeout(10_000),
       });
