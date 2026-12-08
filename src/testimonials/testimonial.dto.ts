@@ -7,7 +7,10 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
-import { TESTIMONIAL_SEGMENTS } from './testimonial.entity.js';
+import {
+  TESTIMONIAL_LANGUAGES,
+  TESTIMONIAL_SEGMENTS,
+} from './testimonial.entity.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -43,11 +46,17 @@ export class TestimonialDto {
   @IsIn(TESTIMONIAL_SEGMENTS)
   segment: (typeof TESTIMONIAL_SEGMENTS)[number];
 
+  /** The language the customer wrote in (English when left out); its quote is required. */
+  @IsOptional()
+  @IsIn(TESTIMONIAL_LANGUAGES)
+  language?: (typeof TESTIMONIAL_LANGUAGES)[number];
+
+  /** English. */
   @Transform(trim)
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(MAX_QUOTE_LENGTH)
-  quote: string;
+  quote?: string;
 
   @Transform(trim)
   @IsOptional()

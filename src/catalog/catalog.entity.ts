@@ -4,6 +4,7 @@ import {
   Entity,
   Generated,
   Index,
+  JoinColumn,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
@@ -11,6 +12,7 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
+import { MsdsDocument } from '../compliance/msds.entity.js';
 import { QuoteRequest } from '../quote-requests/quote-request.entity.js';
 import type { StorageDriver } from '../storage/storage.service.js';
 import { User } from '../users/user.entity.js';
@@ -153,9 +155,13 @@ export class Product {
   @Column({ type: 'varchar', length: 100, nullable: true })
   registrationNumber: string | null;
 
-  /** Chemicals only: the manufacturer's safety data sheet (MSDS), under `products/`. */
-  @Column({ type: 'jsonb', nullable: true })
-  safetyDataSheet: StoredFile | null;
+  /** Chemicals only: its safety data sheet in the MSDS Library. */
+  @ManyToOne(() => MsdsDocument, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'msdsId' })
+  msds: Relation<MsdsDocument> | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  msdsId: string | null;
 
   @OneToMany(() => StockLevel, (s) => s.product)
   stock: Relation<StockLevel[]>;

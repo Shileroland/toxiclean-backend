@@ -22,6 +22,7 @@ import {
   StockLevel,
   type StoredFile,
 } from './catalog.entity.js';
+import { MsdsDocument } from '../compliance/msds.entity.js';
 import { fileInfo, storeCatalogFile, type Upload } from './file-storage.js';
 import {
   branchesOf,
@@ -384,7 +385,11 @@ export class CatalogService {
       published: p.published,
       regulatoryAuthority: p.regulatoryAuthority,
       registrationNumber: p.registrationNumber,
-      safetyDataSheet: fileInfo(p.safetyDataSheet),
+      msds: p.msds && {
+        id: p.msds.id,
+        name: p.msds.name,
+        language: p.msds.language,
+      },
       stock,
     };
   }
@@ -448,6 +453,16 @@ export class CatalogService {
     }));
   }
 
+  private async msdsFor(id: string | null | undefined) {
+    if (!id) return null;
+    const exists = await this.products.manager
+      .getRepository(MsdsDocument)
+      .exists({ where: { id } });
+    if (!exists)
+      throw new BadRequestException('Choose an MSDS from the library.');
+    return id;
+  }
+
   private async brandFor(dto: ProductDto) {
     if (!dto.brandId) return null;
     return this.findBrand(dto.brandId);
@@ -476,6 +491,7 @@ export class CatalogService {
       rentable: Boolean(dto.rentable),
       regulatoryAuthority: chemical ? dto.regulatoryAuthority || null : null,
       registrationNumber: chemical ? dto.registrationNumber || null : null,
+      msdsId: chemical ? await this.msdsFor(dto.msdsId) : null,
     };
   }
 
@@ -525,13 +541,6 @@ export class CatalogService {
     const product = await this.findProduct(id);
     Object.assign(product, await this.fields(dto));
     if (dto.published !== undefined) product.published = dto.published;
-    if (product.category !== 'chemicals' && product.safetyDataSheet) {
-      await this.removeFile(
-        `products/${product.safetyDataSheet.fileName}`,
-        product.safetyDataSheet,
-      );
-      product.safetyDataSheet = null;
-    }
     await this.saveProduct(product);
     return this.productDetails(id, country);
   }
@@ -560,12 +569,8 @@ export class CatalogService {
       );
     }
     await this.products.delete(id);
-    const files = [
-      ...product.images,
-      ...(product.safetyDataSheet ? [product.safetyDataSheet] : []),
-    ];
     await Promise.all(
-      files.map((f) => this.removeFile(`products/${f.fileName}`, f)),
+      product.images.map((f) => this.removeFile(`products/${f.fileName}`, f)),
     );
   }
 
@@ -609,39 +614,6 @@ export class CatalogService {
       images: [image, ...product.images.filter((_, i) => i !== index)],
     });
     return this.productDetails(id, country);
-  }
-
-  async setSafetyDataSheet(id: string, file: Upload, country: CatalogCountry) {
-    const product = await this.findProduct(id);
-    if (product.category !== 'chemicals') {
-      throw new BadRequestException('Only chemicals have a safety data sheet.');
-    }
-    const old = product.safetyDataSheet;
-    const sheet = await storeCatalogFile(file, this.storage, 'products', {
-      noun: 'safety data sheet',
-    });
-    await this.products.update(id, { safetyDataSheet: sheet });
-    if (old) await this.removeFile(`products/${old.fileName}`, old);
-    return this.productDetails(id, country);
-  }
-
-  async removeSafetyDataSheet(id: string, country: CatalogCountry) {
-    const product = await this.findProduct(id);
-    const old = product.safetyDataSheet;
-    if (old) {
-      await this.products.update(id, { safetyDataSheet: null });
-      await this.removeFile(`products/${old.fileName}`, old);
-    }
-    return this.productDetails(id, country);
-  }
-
-  async openSafetyDataSheet(id: string) {
-    const { safetyDataSheet: doc } = await this.findProduct(id);
-    if (!doc) throw new NotFoundException('No safety data sheet.');
-    return {
-      file: doc,
-      stream: await this.open(`products/${doc.fileName}`, doc),
-    };
   }
 
   /** Product images are public (the shop shows them); looked up by their stored name. */

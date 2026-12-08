@@ -243,7 +243,7 @@ export class InventoryService {
     if (location) this.checkLocation(country, location);
     const product = await this.products.findOne({
       where: { id: productId },
-      relations: { brand: true },
+      relations: { brand: true, msds: true },
     });
     if (!product) throw new NotFoundException('Product not found.');
     const locations = location ? [location] : branchesOf(country);

@@ -2,8 +2,12 @@ import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { AdminGuard } from '../auth/session.guard.js';
 import { AdminService } from './admin.service.js';
 
-function contextFor(authorization?: string) {
-  const request = { headers: { authorization } };
+function contextFor(
+  authorization?: string,
+  method = 'GET',
+  path = '/api/admin/overview',
+) {
+  const request = { headers: { authorization }, method, path };
   return {
     switchToHttp: () => ({ getRequest: () => request }),
   } as never;
@@ -15,11 +19,18 @@ describe('AdminGuard', () => {
       Promise.resolve(
         token === 'admin'
           ? { role: 'admin' }
-          : token === 'super'
-            ? { role: 'super_admin' }
-            : token === 'customer'
-              ? { role: 'customer' }
-              : null,
+          : token === 'finance'
+            ? { role: 'admin', roleId: 'r1' }
+            : token === 'super'
+              ? { role: 'super_admin' }
+              : token === 'customer'
+                ? { role: 'customer' }
+                : null,
+      ),
+    ),
+    staffPermissions: vi.fn((user: { role: string; roleId?: string }) =>
+      Promise.resolve(
+        user.roleId ? ['invoices.view', 'invoices.create'] : 'all',
       ),
     ),
   };
@@ -31,6 +42,22 @@ describe('AdminGuard', () => {
     );
     await expect(guard.canActivate(contextFor('Bearer super'))).resolves.toBe(
       true,
+    );
+  });
+
+  it('limits staff to what their role allows', async () => {
+    const ok = (method: string, path: string) =>
+      guard.canActivate(contextFor('Bearer finance', method, path));
+    await expect(ok('GET', '/api/admin/finance/invoices')).resolves.toBe(true);
+    await expect(ok('POST', '/api/admin/finance/invoices')).resolves.toBe(true);
+    await expect(ok('GET', '/api/admin/fumigators/options')).resolves.toBe(
+      true,
+    );
+    await expect(ok('GET', '/api/admin/leads')).rejects.toThrow(
+      ForbiddenException,
+    );
+    await expect(ok('GET', '/api/admin/overview')).rejects.toThrow(
+      ForbiddenException,
     );
   });
 

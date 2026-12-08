@@ -10,7 +10,8 @@ import type { StoredFile } from './catalog.entity.js';
 
 export type Upload = { buffer: Buffer; originalname: string; size: number };
 
-export type CatalogFolder = 'products' | 'brands' | 'expenses' | 'testimonials';
+export type CatalogFolder =
+  'products' | 'brands' | 'expenses' | 'testimonials' | 'msds' | 'licenses';
 
 /**
  * Checks and stores one file under `folder/` with a random name. `images` allows PNG/JPG

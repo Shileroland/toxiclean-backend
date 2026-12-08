@@ -63,7 +63,7 @@ describe('removeProduct', () => {
     const product = {
       id: 'p1',
       images: [file('a.png'), file('b.png')],
-      safetyDataSheet: file('sds.pdf'),
+      msdsId: 'm1',
     };
     const products = {
       findOne: vi.fn().mockResolvedValue(product),
@@ -82,14 +82,13 @@ describe('removeProduct', () => {
     return { service, products, storage };
   };
 
-  it('deletes the product and its files', async () => {
+  it('deletes the product and its images, leaving its library MSDS', async () => {
     const { service, products, storage } = setup(null);
     await service.removeProduct('p1');
     expect(products.delete).toHaveBeenCalledWith('p1');
     expect(storage.delete.mock.calls.map((c) => c[0])).toEqual([
       'products/a.png',
       'products/b.png',
-      'products/sds.pdf',
     ]);
   });
 

@@ -616,3 +616,38 @@ export function contactEmails(
 
   return { customer, team };
 }
+
+/** A scheduled finance report for the admin team (English, like the admin). */
+export function scheduledReportEmail(
+  report: {
+    title: string;
+    country: string;
+    branch: string;
+    period: string;
+    frequency: string;
+  },
+  webappUrl: string,
+): Email {
+  return render(
+    {
+      subject: `${report.title} report · ${report.country} · ${report.period}`,
+      heading: `${report.title} report`,
+      paragraphs: [
+        `Your ${report.frequency.toLowerCase()} ${report.title} report is attached.`,
+      ],
+      rows: [
+        ['Country', report.country],
+        ['Branch', report.branch],
+        ['Period', report.period],
+      ],
+      action: {
+        label: 'Open Financial Reports',
+        url: `${webappUrl}/admin/finance/reports`,
+      },
+      footnote:
+        'You receive this because an admin added you to a scheduled report. Ask them to remove you to stop it.',
+    },
+    'en',
+    webappUrl,
+  );
+}

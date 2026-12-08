@@ -2,12 +2,16 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Role as StaffRole } from '../staff/role.entity.js';
 
 /**
- * `super_admin`: the owner account; everything an admin can do (role management later).
+ * `admin`: staff; what they can reach comes from their `staffRole`.
+ * `super_admin`: the owner account; every permission.
  * `fumigator`: a technician signed in to the field portal (linked from `Fumigator.user`).
  */
 export const ROLES = ['customer', 'admin', 'super_admin', 'fumigator'] as const;
@@ -50,6 +54,26 @@ export class User {
 
   @Column({ type: 'varchar', length: 5, default: 'en' })
   language: Language;
+
+  /** Staff only: the role whose permissions apply (super admins have them all). */
+  @ManyToOne(() => StaffRole, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'roleId' })
+  staffRole: StaffRole | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  roleId: string | null;
+
+  /** Staff only: the branches they work from, within `country`. */
+  @Column({ type: 'varchar', length: 100, array: true, default: '{}' })
+  branches: string[];
+
+  /** Deactivated accounts can't sign in; their records stay. */
+  @Column({ type: 'boolean', default: true })
+  active: boolean;
+
+  /** Staff only: who added the account. */
+  @Column({ type: 'varchar', length: 120, default: '' })
+  createdByName: string;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

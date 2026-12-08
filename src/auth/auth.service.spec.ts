@@ -41,6 +41,7 @@ function setup() {
     save: vi.fn(),
     update: vi.fn(),
   };
+  const roles = { findOne: vi.fn() };
   const mail = { sendPasswordReset: vi.fn(), sendGuestLink: vi.fn() };
   const config = { get: vi.fn((_key: string, fallback: string) => fallback) };
   const service = new AuthService(
@@ -48,6 +49,7 @@ function setup() {
     sessions as never,
     resetTokens as never,
     guestLinks as never,
+    roles as never,
     mail as never,
     config as never,
   );

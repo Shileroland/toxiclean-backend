@@ -16,6 +16,11 @@ import { PortalModule } from './fumigators/portal.module.js';
 import { QuoteRequestsModule } from './quote-requests/quote-requests.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { StorageModule } from './storage/storage.module.js';
+import { FaqsModule } from './faqs/faqs.module.js';
+import { BlogModule } from './blog/blog.module.js';
+import { ServicePagesModule } from './service-pages/service-pages.module.js';
+import { StaffModule } from './staff/staff.module.js';
+import { ComplianceModule } from './compliance/compliance.module.js';
 import { TestimonialsModule } from './testimonials/testimonials.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -49,6 +54,11 @@ import { UsersModule } from './users/users.module.js';
     CatalogModule,
     FinanceModule,
     TestimonialsModule,
+    FaqsModule,
+    BlogModule,
+    ServicePagesModule,
+    StaffModule,
+    ComplianceModule,
   ],
   controllers: [AppController],
   providers: [AppService],

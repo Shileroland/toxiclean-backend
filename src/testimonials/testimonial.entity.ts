@@ -16,6 +16,10 @@ export const TESTIMONIAL_SEGMENTS = [
 ] as const;
 export type TestimonialSegment = (typeof TESTIMONIAL_SEGMENTS)[number];
 
+/** The language the customer gave the testimonial in; the other is a translation. */
+export const TESTIMONIAL_LANGUAGES = ['en', 'fr'] as const;
+export type TestimonialLanguage = (typeof TESTIMONIAL_LANGUAGES)[number];
+
 /** A customer quote shown on the public website. */
 @Entity('testimonials')
 export class Testimonial {
@@ -41,10 +45,14 @@ export class Testimonial {
   @Column({ type: 'varchar', length: 20 })
   segment: TestimonialSegment;
 
+  /** Which of `quote` (English) and `quoteFr` (French) the customer wrote; that one is required. */
+  @Column({ type: 'varchar', length: 2, default: 'en' })
+  language: TestimonialLanguage;
+
   @Column({ type: 'text' })
   quote: string;
 
-  /** The quote on the French site; the English one when empty. */
+  /** The quote on the French site; the English one when empty (and vice versa). */
   @Column({ type: 'text', default: '' })
   quoteFr: string;
 

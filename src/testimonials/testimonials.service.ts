@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { StoredFile } from '../catalog/catalog.entity.js';
@@ -44,6 +48,7 @@ export class TestimonialsService {
       authorRoleFr: t.authorRoleFr,
       location: t.location,
       segment: t.segment,
+      language: t.language,
       quote: t.quote,
       quoteFr: t.quoteFr,
       photo: fileInfo(t.photo),
@@ -60,7 +65,7 @@ export class TestimonialsService {
     return t;
   }
 
-  /** Admin list, in display order: ?q (name, role, location, quote), segment, visibility. */
+  /** Admin list, in display order: ?q (name, role, location, quote in either language), segment, visibility. */
   async page({
     q,
     segments,
@@ -80,7 +85,7 @@ export class TestimonialsService {
       .take(PAGE_SIZE);
     if (q) {
       query.where(
-        '(t.authorName ILIKE :like OR t.authorRole ILIKE :like OR t.location ILIKE :like OR t.quote ILIKE :like)',
+        '(t.authorName ILIKE :like OR t.authorRole ILIKE :like OR t.location ILIKE :like OR t.quote ILIKE :like OR t.quoteFr ILIKE :like)',
         { like: escapeLike(q) },
       );
     }
@@ -104,12 +109,22 @@ export class TestimonialsService {
   }
 
   private apply(t: Testimonial, dto: TestimonialDto) {
+    const language = dto.language ?? 'en';
+    const original = language === 'fr' ? dto.quoteFr : dto.quote;
+    if (!original) {
+      throw new BadRequestException(
+        language === 'fr'
+          ? 'Enter the testimonial in French.'
+          : 'Enter the testimonial in English.',
+      );
+    }
+    t.language = language;
     t.authorName = dto.authorName;
     t.authorRole = dto.authorRole ?? '';
     t.authorRoleFr = dto.authorRoleFr || null;
     t.location = dto.location ?? '';
     t.segment = dto.segment;
-    t.quote = dto.quote;
+    t.quote = dto.quote ?? '';
     t.quoteFr = dto.quoteFr ?? '';
     if (dto.published !== undefined) t.published = dto.published;
   }

@@ -22,7 +22,16 @@ import {
 } from './finance.entity.js';
 import { IncomeService } from './income.service.js';
 import { InvoicesService } from './invoices.service.js';
+import { ReportSchedule } from './report-schedule.entity.js';
+import { BusinessReportsController } from './business-reports.controller.js';
+import { BusinessReportsService } from './business-reports.service.js';
+import {
+  BusinessReportSchedulesController,
+  ReportSchedulesController,
+} from './report-schedules.controller.js';
+import { ReportSchedulesService } from './report-schedules.service.js';
 import { ReportsService } from './reports.service.js';
+import { User } from '../users/user.entity.js';
 import { VendorsService } from './vendors.service.js';
 
 /** Finance: accounts, income, expenses, vendors and invoices. */
@@ -40,11 +49,19 @@ import { VendorsService } from './vendors.service.js';
       StockMovement,
       Customer,
       Product,
+      ReportSchedule,
+      User,
     ]),
     AuthModule,
     CatalogModule,
   ],
-  controllers: [AdminFinanceController, SharedInvoicesController],
+  controllers: [
+    AdminFinanceController,
+    SharedInvoicesController,
+    ReportSchedulesController,
+    BusinessReportsController,
+    BusinessReportSchedulesController,
+  ],
   providers: [
     AccountsService,
     IncomeService,
@@ -52,6 +69,8 @@ import { VendorsService } from './vendors.service.js';
     VendorsService,
     InvoicesService,
     ReportsService,
+    BusinessReportsService,
+    ReportSchedulesService,
   ],
   exports: [AccountsService, IncomeService, InvoicesService],
 })

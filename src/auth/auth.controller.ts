@@ -7,7 +7,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { toPublicUser, type User } from '../users/user.entity.js';
+import { isAdmin, toPublicUser, type User } from '../users/user.entity.js';
 import { AuthService } from './auth.service.js';
 import {
   ForgotPasswordDto,
@@ -47,8 +47,13 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(SessionGuard)
-  me(@CurrentUser() user: User) {
-    return toPublicUser(user);
+  async me(@CurrentUser() user: User) {
+    if (!isAdmin(user.role)) return toPublicUser(user);
+    // Staff: what the admin area should show them.
+    return {
+      ...toPublicUser(user),
+      permissions: await this.auth.staffPermissions(user),
+    };
   }
 
   @Post('forgot-password')
