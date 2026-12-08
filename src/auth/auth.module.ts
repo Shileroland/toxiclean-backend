@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { Booking } from '../bookings/booking.entity.js';
+import { QuoteRequest } from '../quote-requests/quote-request.entity.js';
 import { User } from '../users/user.entity.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { GuestLinkToken } from './guest-link-token.entity.js';
 import { PasswordResetToken } from './password-reset-token.entity.js';
 import { Session } from './session.entity.js';
 import {
@@ -15,7 +18,14 @@ import { SuperAdminSeeder } from './super-admin.seeder.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Session, PasswordResetToken]),
+    TypeOrmModule.forFeature([
+      User,
+      Session,
+      PasswordResetToken,
+      GuestLinkToken,
+      Booking,
+      QuoteRequest,
+    ]),
     // Defaults; auth routes set their own limits with @Throttle.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
   ],
