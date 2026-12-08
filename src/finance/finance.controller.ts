@@ -58,6 +58,7 @@ import {
   InvoicesService,
 } from './invoices.service.js';
 import { isPeriod } from './periods.js';
+import { ReportsService } from './reports.service.js';
 import { VendorsService } from './vendors.service.js';
 
 const listParam = <T extends string>(
@@ -82,7 +83,66 @@ export class AdminFinanceController {
     private readonly expenses: ExpensesService,
     private readonly vendors: VendorsService,
     private readonly invoices: InvoicesService,
+    private readonly reports: ReportsService,
   ) {}
+
+  // ---- Reports ----
+
+  /** Finance Reports → Profit & Loss: ?country=NG&branch=…&period=this_month */
+  @Get('reports/profit-loss')
+  profitAndLoss(
+    @Query('country') country?: string,
+    @Query('branch') branch?: string,
+    @Query('period') period?: string,
+  ) {
+    return this.reports.profitAndLoss({
+      country: countryParam(country),
+      branch: branch || undefined,
+      period: periodParam(period),
+    });
+  }
+
+  /** Finance Reports → Cash Flow: ?country=NG&branch=…&period=this_month */
+  @Get('reports/cash-flow')
+  cashFlow(
+    @Query('country') country?: string,
+    @Query('branch') branch?: string,
+    @Query('period') period?: string,
+  ) {
+    return this.reports.cashFlow({
+      country: countryParam(country),
+      branch: branch || undefined,
+      period: periodParam(period),
+    });
+  }
+
+  /** Finance Reports → Expenses by Category: ?country=NG&branch=…&period=this_month */
+  @Get('reports/expenses')
+  expensesByCategory(
+    @Query('country') country?: string,
+    @Query('branch') branch?: string,
+    @Query('period') period?: string,
+  ) {
+    return this.reports.expensesByCategory({
+      country: countryParam(country),
+      branch: branch || undefined,
+      period: periodParam(period),
+    });
+  }
+
+  /** Finance Reports → Vendor Spend: ?country=NG&branch=…&period=this_month */
+  @Get('reports/vendors')
+  vendorSpend(
+    @Query('country') country?: string,
+    @Query('branch') branch?: string,
+    @Query('period') period?: string,
+  ) {
+    return this.reports.vendorSpend({
+      country: countryParam(country),
+      branch: branch || undefined,
+      period: periodParam(period),
+    });
+  }
 
   // ---- Accounts ----
 

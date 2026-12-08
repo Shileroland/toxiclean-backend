@@ -59,7 +59,8 @@ export const expenseStatus = (amount: number, paid: number): ExpenseStatus =>
   paid >= amount ? 'paid' : paid > 0 ? 'partial' : 'unpaid';
 
 /** SQL for an expense's paid total (alias `e`). */
-const PAID = `(SELECT COALESCE(SUM(p.amount), 0) FROM expense_payments p WHERE p."expenseId" = e.id)`;
+/** What has been paid against expense `e` so far. */
+export const PAID = `(SELECT COALESCE(SUM(p.amount), 0) FROM expense_payments p WHERE p."expenseId" = e.id)`;
 
 @Injectable()
 export class ExpensesService {
