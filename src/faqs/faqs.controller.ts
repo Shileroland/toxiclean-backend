@@ -13,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AdminGuard } from '../auth/session.guard.js';
-import { FaqDto } from './faq.dto.js';
+import { FaqDto, FaqMoveDto } from './faq.dto.js';
 import { FAQ_PAGES, type FaqPage } from './faq.entity.js';
 import { FaqsService } from './faqs.service.js';
 
@@ -62,6 +62,13 @@ export class AdminFaqsController {
   @Put(':id')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: FaqDto) {
     return this.faqs.update(id, dto);
+  }
+
+  /** One place earlier or later in the display order: { direction: 'up' | 'down' }. */
+  @Post(':id/move')
+  @HttpCode(200)
+  move(@Param('id', ParseUUIDPipe) id: string, @Body() dto: FaqMoveDto) {
+    return this.faqs.move(id, dto.direction);
   }
 
   @Delete(':id')

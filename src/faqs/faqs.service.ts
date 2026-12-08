@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { moved } from '../testimonials/testimonials.service.js';
 import type { FaqDto } from './faq.dto.js';
 import { Faq, type FaqPage } from './faq.entity.js';
 
@@ -115,6 +116,27 @@ export class FaqsService {
 
   async remove(id: string) {
     await this.faqs.remove(await this.find(id));
+  }
+
+  /** Swaps with its neighbour in the full display order, then renumbers 0..n. */
+  async move(id: string, direction: 'up' | 'down') {
+    await this.find(id);
+    await this.faqs.manager.transaction(async (em) => {
+      const all = await em.find(Faq, {
+        select: { id: true },
+        order: { position: 'ASC', createdAt: 'ASC' },
+      });
+      const order = moved(
+        all.map((f) => f.id),
+        id,
+        direction,
+      );
+      if (!order) return;
+      for (const [position, fid] of order.entries()) {
+        await em.update(Faq, fid, { position });
+      }
+    });
+    return this.details(await this.find(id));
   }
 
   /** Public: one page's published FAQs, in display order. */
