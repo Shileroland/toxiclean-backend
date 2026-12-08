@@ -8,6 +8,7 @@ import {
   bookingChangeEmail,
   bookingEmails,
   contactEmails,
+  guestLinkEmail,
   passwordResetEmail,
   quoteRequestEmails,
   type Email,
@@ -59,6 +60,19 @@ export class MailService {
       to,
       passwordResetEmail(link, language, this.webappUrl, invite),
       [invite ? 'account-invite' : 'password-reset'],
+    );
+  }
+
+  sendGuestLink(
+    to: Required<Recipient>,
+    count: number,
+    link: string,
+    language: Language,
+  ) {
+    return this.send(
+      to,
+      guestLinkEmail(to.name, count, link, language, this.webappUrl),
+      ['guest-link'],
     );
   }
 

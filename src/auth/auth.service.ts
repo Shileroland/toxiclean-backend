@@ -2,11 +2,14 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, MoreThan, Not, Repository } from 'typeorm';
+import { Booking } from '../bookings/booking.entity.js';
+import { QuoteRequest } from '../quote-requests/quote-request.entity.js';
 import { toPublicUser, User } from '../users/user.entity.js';
 import {
   generateToken,
@@ -17,15 +20,21 @@ import {
 import type { LoginDto, SignupDto } from './dto/auth.dto.js';
 import { MailService } from '../mail/mail.service.js';
 import { pagePrefix } from '../mail/templates.js';
+import { GuestLinkToken } from './guest-link-token.entity.js';
 import { PasswordResetToken } from './password-reset-token.entity.js';
 import { Session } from './session.entity.js';
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const GUEST_LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+/** Bookings and requests made as a guest (no account) are matched on these tables. */
+const GUEST_TABLES = [Booking, QuoteRequest] as const;
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   // Compared against when an email isn't registered, so response time doesn't reveal it.
   private readonly dummyHash = hashPassword('dummy-password-for-timing');
 
@@ -34,6 +43,8 @@ export class AuthService {
     @InjectRepository(Session) private readonly sessions: Repository<Session>,
     @InjectRepository(PasswordResetToken)
     private readonly resetTokens: Repository<PasswordResetToken>,
+    @InjectRepository(GuestLinkToken)
+    private readonly guestLinks: Repository<GuestLinkToken>,
     private readonly mail: MailService,
     private readonly config: ConfigService,
   ) {}
@@ -51,6 +62,7 @@ export class AuthService {
         passwordHash: await hashPassword(dto.password),
       }),
     );
+    this.offerGuestLink(user);
     return this.startSession(user);
   }
 
@@ -70,6 +82,7 @@ export class AuthService {
     if (!user || !valid) {
       throw new UnauthorizedException('Incorrect email or password.');
     }
+    this.offerGuestLink(user);
     return this.startSession(user);
   }
 
@@ -134,6 +147,8 @@ export class AuthService {
       passwordHash: await hashPassword(password),
     });
     await this.resetTokens.update(record.id, { usedAt: new Date() });
+    // Opening the emailed link proved they own the address.
+    await this.linkGuestRecords(record.user.id, record.user.email);
     // Sign out everywhere: whoever knew the old password loses access.
     await this.sessions.delete({ user: { id: record.user.id } });
   }
@@ -163,6 +178,101 @@ export class AuthService {
       user: { id: user.id },
       tokenHash: Not(hashToken(keepToken)),
     });
+  }
+
+  // ---- Guest bookings and requests ----
+  // Made without an account, they carry only an email. They join an account once its
+  // holder proves they own that address: by opening an emailed link, or resetting a
+  // password. Matching on the email alone would let anyone sign up with someone else's
+  // address and see their bookings.
+
+  private countGuestRecords(email: string) {
+    return Promise.all(
+      GUEST_TABLES.map((table) =>
+        this.users.manager
+          .getRepository(table)
+          .count({ where: { email, user: IsNull() } }),
+      ),
+    ).then((counts) => counts.reduce((a, b) => a + b, 0));
+  }
+
+  /** Attaches the guest records made with this email; returns how many. */
+  private async linkGuestRecords(userId: string, email: string) {
+    let linked = 0;
+    for (const table of GUEST_TABLES) {
+      const result = await this.users.manager
+        .createQueryBuilder()
+        .update(table)
+        .set({ user: { id: userId } })
+        .where('"userId" IS NULL AND email = :email', { email })
+        .execute();
+      linked += result.affected ?? 0;
+    }
+    return linked;
+  }
+
+  /**
+   * Emails a link to add the guest records made with the account's email, if there are
+   * any and no unexpired link is waiting. Runs in the background: sign-in never waits on
+   * it or fails because of it.
+   */
+  private offerGuestLink(user: User) {
+    void (async () => {
+      const count = await this.countGuestRecords(user.email);
+      if (!count) return;
+      const pending = await this.guestLinks.exists({
+        where: {
+          user: { id: user.id },
+          usedAt: IsNull(),
+          expiresAt: MoreThan(new Date()),
+        },
+      });
+      if (pending) return;
+
+      const token = generateToken();
+      await this.guestLinks.save(
+        this.guestLinks.create({
+          tokenHash: hashToken(token),
+          user,
+          email: user.email,
+          expiresAt: new Date(Date.now() + GUEST_LINK_TTL_MS),
+          usedAt: null,
+        }),
+      );
+      const base = this.config.get<string>(
+        'WEBAPP_URL',
+        'http://localhost:4000',
+      );
+      await this.mail.sendGuestLink(
+        { email: user.email, name: user.fullName },
+        count,
+        `${base.replace(/\/$/, '')}${pagePrefix(user.language)}/link-bookings?token=${token}`,
+        user.language,
+      );
+    })().catch((error: unknown) =>
+      this.logger.error('Could not offer to link guest records', error),
+    );
+  }
+
+  /** Opens an emailed link: attaches the guest records. Returns how many were added. */
+  async linkGuestRecordsWith(token: string) {
+    const record = await this.guestLinks.findOne({
+      where: {
+        tokenHash: hashToken(token),
+        usedAt: IsNull(),
+        expiresAt: MoreThan(new Date()),
+      },
+      relations: { user: true },
+    });
+    if (!record) {
+      throw new BadRequestException(
+        'This link is invalid, has expired or was already used.',
+      );
+    }
+    await this.guestLinks.update(record.id, { usedAt: new Date() });
+    return {
+      linked: await this.linkGuestRecords(record.user.id, record.email),
+    };
   }
 
   private async startSession(user: User) {

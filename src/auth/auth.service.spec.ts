@@ -15,6 +15,11 @@ function setup() {
     ),
     update: vi.fn(),
     createQueryBuilder: vi.fn(),
+    manager: {
+      // Guest bookings and requests: none unless a test says otherwise.
+      getRepository: vi.fn(() => ({ count: vi.fn().mockResolvedValue(0) })),
+      createQueryBuilder: vi.fn(),
+    },
   };
   const sessions = {
     findOne: vi.fn(),
@@ -29,12 +34,20 @@ function setup() {
     delete: vi.fn(),
     update: vi.fn(),
   };
-  const mail = { sendPasswordReset: vi.fn() };
+  const guestLinks = {
+    findOne: vi.fn(),
+    exists: vi.fn().mockResolvedValue(false),
+    create: vi.fn((d: object) => d),
+    save: vi.fn(),
+    update: vi.fn(),
+  };
+  const mail = { sendPasswordReset: vi.fn(), sendGuestLink: vi.fn() };
   const config = { get: vi.fn((_key: string, fallback: string) => fallback) };
   const service = new AuthService(
     users as never,
     sessions as never,
     resetTokens as never,
+    guestLinks as never,
     mail as never,
     config as never,
   );
@@ -44,8 +57,39 @@ function setup() {
         where: () => ({ getOne: () => Promise.resolve(user) }),
       }),
     });
-  return { service, users, sessions, resetTokens, mail, queryReturning };
+  /** Guest records per table (bookings, then requests); records each linking update. */
+  const guestRecords = (...counts: number[]) => {
+    let table = 0;
+    users.manager.getRepository.mockImplementation(() => ({
+      count: vi.fn().mockResolvedValue(counts[table++ % counts.length]),
+    }));
+  };
+  const linked: { set: unknown; params: unknown }[] = [];
+  users.manager.createQueryBuilder.mockImplementation(() => {
+    const call = { set: undefined as unknown, params: undefined as unknown };
+    const chain = {
+      update: () => chain,
+      set: (v: unknown) => ((call.set = v), chain),
+      where: (_: string, p: unknown) => ((call.params = p), chain),
+      execute: () => (linked.push(call), Promise.resolve({ affected: 2 })),
+    };
+    return chain;
+  });
+  return {
+    service,
+    users,
+    sessions,
+    resetTokens,
+    guestLinks,
+    mail,
+    queryReturning,
+    guestRecords,
+    linked,
+  };
 }
+
+/** Lets the background guest-link offer finish. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const signup = {
   fullName: 'Daniel Adebayo',
@@ -145,7 +189,10 @@ describe('AuthService', () => {
 
   it('resets the password, uses up the token and signs out everywhere', async () => {
     const { service, users, sessions, resetTokens } = setup();
-    resetTokens.findOne.mockResolvedValue({ id: 't1', user: { id: 'u1' } });
+    resetTokens.findOne.mockResolvedValue({
+      id: 't1',
+      user: { id: 'u1', email: 'daniel@example.com' },
+    });
     await service.resetPassword('token', 'NewPassword1');
     expect(users.update).toHaveBeenCalledWith('u1', {
       passwordHash: expect.stringMatching(/^scrypt\$/),
@@ -197,5 +244,92 @@ describe('AuthService.changePassword', () => {
     ];
     expect(criteria.user).toEqual({ id: 'u1' });
     expect(criteria.tokenHash._value).toBe(hashToken('current-token'));
+  });
+});
+
+describe('AuthService guest bookings and requests', () => {
+  it('emails a single-use link on sign-up when guest records share the email', async () => {
+    const { service, users, guestLinks, mail, guestRecords } = setup();
+    users.findOne.mockResolvedValue(null);
+    guestRecords(2, 1);
+    await service.signup(signup);
+    await settle();
+
+    expect(mail.sendGuestLink).toHaveBeenCalledTimes(1);
+    const [to, count, link] = mail.sendGuestLink.mock.calls[0] as [
+      { email: string },
+      number,
+      string,
+    ];
+    expect(to.email).toBe('daniel@example.com');
+    expect(count).toBe(3);
+    const token = new URL(link).searchParams.get('token')!;
+    const saved = guestLinks.save.mock.calls[0][0] as {
+      tokenHash: string;
+      email: string;
+    };
+    expect(saved.tokenHash).toBe(hashToken(token));
+    expect(saved.email).toBe('daniel@example.com');
+  });
+
+  it('sends nothing without guest records, or while a link is waiting', async () => {
+    const { service, users, guestLinks, mail, guestRecords } = setup();
+    users.findOne.mockResolvedValue(null);
+    await service.signup(signup);
+    await settle();
+    expect(mail.sendGuestLink).not.toHaveBeenCalled();
+
+    guestRecords(1, 0);
+    guestLinks.exists.mockResolvedValue(true);
+    await service.signup(signup);
+    await settle();
+    expect(mail.sendGuestLink).not.toHaveBeenCalled();
+  });
+
+  it('does not link anything on sign-up alone', async () => {
+    const { service, users, guestRecords, linked } = setup();
+    users.findOne.mockResolvedValue(null);
+    guestRecords(1, 1);
+    await service.signup(signup);
+    await settle();
+    expect(linked).toHaveLength(0);
+  });
+
+  it('links the records for the emailed address when the link is opened', async () => {
+    const { service, guestLinks, linked } = setup();
+    guestLinks.findOne.mockResolvedValue({
+      id: 'g1',
+      email: 'daniel@example.com',
+      user: { id: 'u1', email: 'daniel@example.com' },
+    });
+    await expect(service.linkGuestRecordsWith('tok')).resolves.toEqual({
+      linked: 4,
+    });
+    expect(guestLinks.update).toHaveBeenCalledWith('g1', {
+      usedAt: expect.any(Date),
+    });
+    expect(linked).toEqual([
+      { set: { user: { id: 'u1' } }, params: { email: 'daniel@example.com' } },
+      { set: { user: { id: 'u1' } }, params: { email: 'daniel@example.com' } },
+    ]);
+  });
+
+  it('rejects an invalid, expired or used link', async () => {
+    const { service, guestLinks, linked } = setup();
+    guestLinks.findOne.mockResolvedValue(null);
+    await expect(service.linkGuestRecordsWith('tok')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(linked).toHaveLength(0);
+  });
+
+  it('links guest records when a password reset proves the email', async () => {
+    const { service, resetTokens, linked } = setup();
+    resetTokens.findOne.mockResolvedValue({
+      id: 't1',
+      user: { id: 'u1', email: 'daniel@example.com' },
+    });
+    await service.resetPassword('tok', 'Toxiclean002');
+    expect(linked).toHaveLength(2);
   });
 });

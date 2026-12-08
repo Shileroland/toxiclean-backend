@@ -11,6 +11,7 @@ import { toPublicUser, type User } from '../users/user.entity.js';
 import { AuthService } from './auth.service.js';
 import {
   ForgotPasswordDto,
+  GuestLinkDto,
   LoginDto,
   ResetPasswordDto,
   SignupDto,
@@ -62,5 +63,13 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: PER_MINUTE } })
   async resetPassword(@Body() dto: ResetPasswordDto) {
     await this.auth.resetPassword(dto.token, dto.password);
+  }
+
+  /** Opens an emailed link: adds the bookings and requests made as a guest. */
+  @Post('link-guest-records')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: PER_MINUTE } })
+  linkGuestRecords(@Body() dto: GuestLinkDto) {
+    return this.auth.linkGuestRecordsWith(dto.token);
   }
 }

@@ -46,6 +46,15 @@ const copy = {
       ignore:
         "If you didn't ask for this, you can ignore this email; your password won't change.",
     },
+    guestLink: {
+      subject: 'Add your earlier requests to your Toxiclean account',
+      heading: 'Add your earlier requests to your account',
+      body: (count: number) =>
+        `We found ${count === 1 ? '1 booking or request' : `${count} bookings and requests`} made with this email before you had an account. Confirm it’s you to see ${count === 1 ? 'it' : 'them'} in your account. The link works once and expires in 7 days.`,
+      action: 'Add to my account',
+      ignore:
+        'If you didn’t create a Toxiclean account, you can ignore this email; nothing will change.',
+    },
     invite: {
       subject: 'Your Toxiclean fumigator account',
       heading: 'Set up your account',
@@ -118,6 +127,15 @@ const copy = {
       action: 'Réinitialiser le mot de passe',
       ignore:
         "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail ; votre mot de passe ne changera pas.",
+    },
+    guestLink: {
+      subject: 'Ajoutez vos demandes précédentes à votre compte Toxiclean',
+      heading: 'Ajoutez vos demandes précédentes à votre compte',
+      body: (count: number) =>
+        `Nous avons trouvé ${count === 1 ? '1 réservation ou demande' : `${count} réservations et demandes`} faites avec cette adresse avant la création de votre compte. Confirmez qu’il s’agit bien de vous pour ${count === 1 ? 'la' : 'les'} voir dans votre compte. Le lien ne fonctionne qu’une fois et expire dans 7 jours.`,
+      action: 'Ajouter à mon compte',
+      ignore:
+        'Si vous n’avez pas créé de compte Toxiclean, ignorez cet e-mail ; rien ne changera.',
     },
     invite: {
       subject: 'Votre compte fumigateur Toxiclean',
@@ -299,6 +317,28 @@ export function passwordResetEmail(
       paragraphs: [t.body],
       action: { label: t.action, url: link },
       footnote: t.ignore,
+    },
+    language,
+    webappUrl,
+  );
+}
+
+/** Offers to attach the bookings and requests made as a guest with this email. */
+export function guestLinkEmail(
+  name: string,
+  count: number,
+  link: string,
+  language: Language,
+  webappUrl: string,
+): Email {
+  const t = copy[language];
+  return render(
+    {
+      subject: t.guestLink.subject,
+      heading: t.guestLink.heading,
+      paragraphs: [t.hi(name), t.guestLink.body(count)],
+      action: { label: t.guestLink.action, url: link },
+      footnote: t.guestLink.ignore,
     },
     language,
     webappUrl,

@@ -63,3 +63,10 @@ export class ResetPasswordDto {
   @Matches(PASSWORD_RULE, { message: PASSWORD_MESSAGE })
   password: string;
 }
+
+export class GuestLinkDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  token: string;
+}
