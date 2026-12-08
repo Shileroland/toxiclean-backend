@@ -57,7 +57,7 @@ export class ServicePage {
   @Column({ type: 'integer', default: 1 })
   readMinutes: number;
 
-  /** The featured image: an uploaded `/api/blog/images/…` or a bundled `/images/blog/…` path. */
+  /** The featured image: a `/api/blog/images/…` path (in storage). */
   @Column({ type: 'varchar', length: 200, default: '' })
   image: string;
 

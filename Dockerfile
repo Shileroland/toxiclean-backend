@@ -12,6 +12,8 @@ ENV NODE_ENV=production PORT=3001
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+# Images the ContentImagesToStorage migration puts into storage.
+COPY --from=build /app/assets ./assets
 USER node
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
