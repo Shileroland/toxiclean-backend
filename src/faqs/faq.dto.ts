@@ -55,3 +55,8 @@ export class FaqDto {
   @IsBoolean()
   published?: boolean;
 }
+
+export class FaqMoveDto {
+  @IsIn(['up', 'down'])
+  direction: 'up' | 'down';
+}

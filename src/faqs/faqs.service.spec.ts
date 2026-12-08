@@ -50,3 +50,36 @@ describe('FaqsService.create', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
+
+describe('FaqsService.move', () => {
+  it('swaps with the neighbour and renumbers the whole list', async () => {
+    const rows = [
+      { id: 'a', position: 0 },
+      { id: 'b', position: 4 },
+      { id: 'c', position: 9 },
+    ];
+    const em = {
+      find: () => Promise.resolve(rows.map(({ id }) => ({ id }))),
+      update: (_: unknown, id: string, patch: { position: number }) => {
+        rows.find((r) => r.id === id)!.position = patch.position;
+        return Promise.resolve();
+      },
+    };
+    const repo = {
+      findOneBy: ({ id }: { id: string }) =>
+        Promise.resolve({
+          id,
+          pages: [],
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }),
+      manager: { transaction: (fn: (m: typeof em) => Promise<void>) => fn(em) },
+    };
+    await new FaqsService(repo as never).move('c', 'up');
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.position]))).toEqual({
+      a: 0,
+      c: 1,
+      b: 2,
+    });
+  });
+});
