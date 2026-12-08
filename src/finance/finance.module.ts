@@ -22,6 +22,7 @@ import {
 } from './finance.entity.js';
 import { IncomeService } from './income.service.js';
 import { InvoicesService } from './invoices.service.js';
+import { ReportsService } from './reports.service.js';
 import { VendorsService } from './vendors.service.js';
 
 /** Finance: accounts, income, expenses, vendors and invoices. */
@@ -50,6 +51,7 @@ import { VendorsService } from './vendors.service.js';
     ExpensesService,
     VendorsService,
     InvoicesService,
+    ReportsService,
   ],
   exports: [AccountsService, IncomeService, InvoicesService],
 })
